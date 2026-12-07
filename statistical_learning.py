@@ -3,7 +3,7 @@ import numpy as np
 
 def design(x):
     x=np.asarray(x,dtype=float)
-    if x.ndim!=2 or len(x)==0 or not np.isfinite(x).all():raise ValueError("Expected finite feature matrix")
+    if x.ndim!=2 or len(x)==0 or x.shape[1]==0 or not np.isfinite(x).all():raise ValueError("Expected finite feature matrix")
     return np.column_stack([np.ones(len(x)),x])
 
 def least_squares(x,y):
@@ -25,7 +25,7 @@ class PooledGaussian:
         self.shrinkage=shrinkage
     def fit(self,x,y):
         x=design(x)[:,1:];y=np.asarray(y)
-        if len(y)!=len(x):raise ValueError("Invalid labels")
+        if y.ndim!=1 or len(y)!=len(x) or (y.dtype.kind in "fc" and not np.isfinite(y).all()):raise ValueError("Invalid labels")
         self.classes_,counts=np.unique(y,return_counts=True)
         if len(counts)<2 or min(counts)<2:raise ValueError("At least two samples per class required")
         self.means=np.array([x[y==c].mean(axis=0) for c in self.classes_])
@@ -38,6 +38,7 @@ class PooledGaussian:
         self.log_prior=np.log(counts/len(y))
         return self
     def scores(self,x):
+        if not hasattr(self,"chol"):raise ValueError("Fit the classifier before prediction")
         x=design(x)[:,1:]
         if x.shape[1]!=self.means.shape[1]:raise ValueError("Feature mismatch")
         return np.column_stack([-.5*np.sum(np.linalg.solve(self.chol,(x-m).T)**2,axis=0)+p for m,p in zip(self.means,self.log_prior)])

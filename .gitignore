@@ -1,0 +1,8 @@
+generated_data/
+2315774_coursework_2-Q4
+__pycache__/
+*.py[cod]
+.spyproject/
+.ipynb_checkpoints/
+.venv/
+results/

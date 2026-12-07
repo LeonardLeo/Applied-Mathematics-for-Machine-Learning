@@ -33,7 +33,9 @@ def run():
     out=ROOT/"results";out.mkdir(exist_ok=True)
     report={"source_rows":len(raw),"usable_rows":len(f),"train_rows":len(tr),"test_rows":len(te),"regression":reg,"classification":cls,"reference_max_error":{"least_squares":float(abs(pred["least_squares"]-ref).max()),"gaussian_map":float(abs(pred["gaussian_map"]-rref).max())},"covariance_condition_number":float(np.linalg.cond(m.cov)),"source_sha256":hashlib.sha256(SOURCE.read_bytes()).hexdigest()}
     (out/"metrics.json").write_text(json.dumps(report,indent=2,allow_nan=False)+"\n")
-    fig,ax=plt.subplots(figsize=(8,4.5),constrained_layout=True);ax.barh(list(reg),[v["mae"] for v in reg.values()],color="#246953");ax.set(title="Held-out regression errors",xlabel="MAE in BMI units");fig.savefig(out/"regression_errors.png",dpi=160);plt.close(fig)
-    fig,ax=plt.subplots(figsize=(6,5),constrained_layout=True);ConfusionMatrixDisplay(confusion_matrix(labels[te],cp,labels=classes),display_labels=classes).plot(ax=ax,cmap="Greens",colorbar=False);ax.set_title("Numerical class-label evaluation");fig.savefig(out/"classification.png",dpi=160);plt.close(fig)
+    fig,ax=plt.subplots(figsize=(8,4.5),constrained_layout=True);ax.barh(list(reg),[v["mae"] for v in reg.values()],color="#294e7a");ax.set(title="Held-out regression errors",xlabel="MAE in BMI units");fig.savefig(out/"regression_errors.png",dpi=160);plt.close(fig)
+    fig,ax=plt.subplots(figsize=(6,5),constrained_layout=True);ConfusionMatrixDisplay(confusion_matrix(labels[te],cp,labels=classes),display_labels=classes).plot(ax=ax,cmap="Blues",colorbar=False);ax.set_title("Numerical class-label evaluation");fig.savefig(out/"classification.png",dpi=160);plt.close(fig)
     print(json.dumps(report,indent=2,allow_nan=False))
+    from estimator_stability import run_stability
+    run_stability(x,y,labels,tr,te,out)
 if __name__=="__main__":run()
