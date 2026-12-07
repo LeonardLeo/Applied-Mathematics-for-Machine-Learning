@@ -42,4 +42,6 @@ class PooledGaussian:
         x=design(x)[:,1:]
         if x.shape[1]!=self.means.shape[1]:raise ValueError("Feature mismatch")
         return np.column_stack([-.5*np.sum(np.linalg.solve(self.chol,(x-m).T)**2,axis=0)+p for m,p in zip(self.means,self.log_prior)])
-    def predict(self,x):return self.classes_[np.argmax(self.scores(x),axis=1)]
+    def predict(self,x):
+        scores=self.scores(x)
+        return self.classes_[np.argmax(scores,axis=1)]
