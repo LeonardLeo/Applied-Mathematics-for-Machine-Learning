@@ -37,3 +37,9 @@ Least-squares predictions agreed with scikit-learn to within 3.55 × 10⁻¹⁴,
 | Pooled Gaussian | 0.7392 | 0.6459 |
 
 The results demonstrate numerical consistency and modest predictive signal; they do not establish clinical usefulness or external validity. The original dataset has no established patient grouping in this evaluation, so distinct rows may still describe related observations.
+
+## Generated figures
+
+![regression errors](docs/figures/regression_errors.jpg)
+
+![classification](docs/figures/classification.jpg)
