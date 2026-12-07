@@ -1,5 +1,0 @@
-# Datasets
-generated_data/
-
-# Zip File
-2315774_coursework_2-Q4
