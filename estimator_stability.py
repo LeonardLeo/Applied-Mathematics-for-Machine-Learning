@@ -5,7 +5,7 @@ import pandas as pd
 from sklearn.model_selection import StratifiedKFold
 from sklearn.preprocessing import StandardScaler, PolynomialFeatures
 from sklearn.metrics import mean_absolute_error, f1_score
-from sklearn.linear_model import Ridge
+from sklearn.linear_model import Ridge, LinearRegression
 import matplotlib.pyplot as plt
 from statistical_learning import design, least_squares, gaussian_map, PooledGaussian
 
@@ -56,6 +56,23 @@ def bias_variance(repeats=100):
             "prediction_variance":pred_variance,"prediction_mse":pred_mse})
     return rows
 
+def covariance_experiment():
+    """Fixed synthetic train/test designs with class signal in a low-variance direction."""
+    rng=np.random.default_rng(91)
+    def sample(n):
+        labels=np.repeat([0,1],n//2)
+        u=rng.normal(size=n)
+        v=rng.normal(loc=2*labels-1,scale=.7,size=n)
+        return np.column_stack([u,u+.001*v]),labels
+    x,y=sample(400);xt,yt=sample(2000)
+    rows=[]
+    for s in SHRINKAGES:
+        m=PooledGaussian(s).fit(x,y)
+        rows.append({"shrinkage":s,"condition":float(np.linalg.cond(m.cov)),
+            "test_macro_f1":float(f1_score(yt,m.predict(xt),average="macro")),
+            "min_eigenvalue":float(np.linalg.eigvalsh(m.cov).min())})
+    return rows
+
 def choose_parameters(x,y,labels):
     """Select from fixed grids using only the training partition."""
     cv=StratifiedKFold(n_splits=5,shuffle=True,random_state=42)
@@ -73,7 +90,7 @@ def choose_parameters(x,y,labels):
     cls_rows=[{"shrinkage":s,"fold_f1":v,"mean_f1":float(np.mean(v)),"sd_f1":float(np.std(v,ddof=1))} for s,v in cls.items()]
     return reg_rows,cls_rows,min(reg_rows,key=lambda r:r["mean_mae"])["alpha"],max(cls_rows,key=lambda r:r["mean_f1"])["shrinkage"]
 
-def render(cond,bias,reg,cls,out):
+def render(cond,bias,reg,cls,cov,out):
     fig,axs=plt.subplots(1,2,figsize=(13,6.8),facecolor=PAPER)
     fig.subplots_adjust(left=.10,right=.95,top=.72,bottom=.23,wspace=.32)
     fig.text(.07,.94,"ESTIMATOR LAB  /  CONTROLLED EXPERIMENTS",fontsize=11,weight="bold",color=RED)
@@ -87,10 +104,11 @@ def render(cond,bias,reg,cls,out):
     ax.set_title("01  Numerical error without noise",loc="left",weight="bold",color=INK)
     ax.legend(frameon=False,fontsize=9,loc="upper left")
     ax=axs[1];ax.set_facecolor(PAPER)
-    a=[r["alpha"] for r in bias]
+    a=np.arange(len(bias))
     for key,label,col,style in [("slope_bias_squared","Squared slope bias",RED,"--"),("slope_variance","Slope variance",BLUE,"-"),("slope_mse","Total slope MSE",INK,"-")]:
         ax.plot(a,[max(r[key],1e-12) for r in bias],marker="o",color=col,ls=style,label=label)
-    ax.set(xscale="symlog",yscale="log",xlabel="Gaussian prior penalty (alpha)",ylabel="Squared coefficient error")
+    ax.set(yscale="log",xlabel="Gaussian prior penalty (alpha)",ylabel="Squared coefficient error")
+    ax.set_xticks(a,[f'{r["alpha"]:g}' for r in bias])
     ax.set_title("02  Bias and variance under noise",loc="left",weight="bold",color=INK)
     ax.legend(frameon=False,fontsize=9)
     for ax in axs:ax.grid(alpha=.18);ax.spines[["top","right"]].set_visible(False)
@@ -113,23 +131,40 @@ def render(cond,bias,reg,cls,out):
     fig.text(.07,.09,"Circles indicate the selected grid values. Error bars are fold standard deviations, not confidence intervals.\nThe historical numerical dataset is used for mathematical evaluation, not clinical prediction.",fontsize=10,color=INK)
     fig.savefig(out/"regularisation_selection.png",dpi=160);plt.close(fig)
 
+    fig=plt.figure(figsize=(11.5,5.5),facecolor=PAPER)
+    fig.text(.07,.92,"COVARIANCE LAB  /  SYNTHETIC CLASSIFICATION",fontsize=11,weight="bold",color=RED)
+    fig.text(.07,.83,"A stable covariance can lose a useful signal",fontsize=23,weight="bold",color=INK)
+    fig.text(.07,.77,"Class information is deliberately placed in the low-variance direction of two correlated features.",fontsize=11,color=INK)
+    ax=fig.add_axes([.10,.25,.80,.40],facecolor=PAPER)
+    ax2=ax.twinx();xs=np.arange(len(cov))
+    ax.plot(xs,[r["condition"] for r in cov],color=BLUE,marker="o",lw=2,label="Covariance condition")
+    ax2.plot(xs,[r["test_macro_f1"] for r in cov],color=RED,marker="s",lw=2,label="Held-out macro F1")
+    ax.set(yscale="log",xlabel="Covariance shrinkage",ylabel="Covariance condition number")
+    ax2.set(ylabel="Held-out macro F1",ylim=(0,1.05))
+    ax.set_xticks(xs,[f'{r["shrinkage"]:g}' for r in cov])
+    ax.tick_params(axis="y",colors=BLUE);ax.yaxis.label.set_color(BLUE)
+    ax2.tick_params(axis="y",colors=RED);ax2.yaxis.label.set_color(RED)
+    ax.grid(axis="y",alpha=.2);ax.spines["top"].set_visible(False);ax2.spines["top"].set_visible(False)
+    fig.text(.07,.08,"400 training and 2,000 independent test observations. Fixed synthetic design, not clinical data.\nZero shrinkage retains the classifier's small numerical diagonal stabiliser.",fontsize=10,color=INK)
+    fig.savefig(out/"covariance_tradeoff.png",dpi=160);plt.close(fig)
+
 def run_stability(x,y,labels,tr,te,out):
-    cond=conditioning();bias=bias_variance()
+    cond=conditioning();bias=bias_variance();cov=covariance_experiment()
     reg,cls,alpha,shrinkage=choose_parameters(x[tr],y[tr],labels[tr])
     scaler=StandardScaler().fit(x[tr]);a=scaler.transform(x[tr]);b=scaler.transform(x[te])
     poly=PolynomialFeatures(2,include_bias=False).fit(a);p=poly.transform(a);q=poly.transform(b)
     pred=design(q)@gaussian_map(p,y[tr],alpha)
-    ref=Ridge(alpha=alpha).fit(p,y[tr]).predict(q) if alpha>0 else design(q)@least_squares(p,y[tr])
+    ref=Ridge(alpha=alpha).fit(p,y[tr]).predict(q) if alpha>0 else LinearRegression().fit(p,y[tr]).predict(q)
     np.testing.assert_allclose(pred,ref,atol=1e-8)
     m=PooledGaussian(shrinkage).fit(a,labels[tr])
-    result={"conditioning":cond,"bias_variance":bias,"regression_cv":reg,"classification_cv":cls,
+    result={"conditioning":cond,"bias_variance":bias,"covariance_experiment":cov,"regression_cv":reg,"classification_cv":cls,
         "selected_alpha":alpha,"selected_shrinkage":shrinkage,
         "test_mae":float(mean_absolute_error(y[te],pred)),
         "test_macro_f1":float(f1_score(labels[te],m.predict(b),average="macro")),
         "selected_covariance_condition":float(np.linalg.cond(m.cov)),
         "reference_error":float(np.max(np.abs(pred-ref)))}
-    for name,rows in [("conditioning",cond),("bias_variance",bias),("regression_cv",reg),("classification_cv",cls)]:
+    for name,rows in [("conditioning",cond),("bias_variance",bias),("covariance_experiment",cov),("regression_cv",reg),("classification_cv",cls)]:
         pd.DataFrame(rows).to_csv(out/(name+".csv"),index=False)
     (out/"stability_summary.json").write_text(json.dumps(result,indent=2,allow_nan=False)+"\n")
     print("STABILITY_SUMMARY "+json.dumps(result,allow_nan=False),flush=True)
-    render(cond,bias,reg,cls,out)
+    render(cond,bias,reg,cls,cov,out)

@@ -54,4 +54,12 @@ class Tests(unittest.TestCase):
         with self.assertRaises(ValueError):PooledGaussian().predict([[1]])
         with self.assertRaises(ValueError):PooledGaussian().fit([[1],[2]],[[0],[1]])
         with self.assertRaises(ValueError):design(np.empty((3,0)))
+    def test_covariance_tradeoff(self):
+        from estimator_stability import covariance_experiment,SHRINKAGES
+        rows=covariance_experiment()
+        self.assertEqual([r["shrinkage"] for r in rows],list(SHRINKAGES))
+        self.assertTrue(all(r["min_eigenvalue"]>0 for r in rows))
+        self.assertGreater(rows[0]["condition"],1e5)
+        self.assertAlmostEqual(rows[-1]["condition"],1)
+        self.assertGreater(rows[0]["test_macro_f1"],rows[-1]["test_macro_f1"])
 if __name__=="__main__":unittest.main()
