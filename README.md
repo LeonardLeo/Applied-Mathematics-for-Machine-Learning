@@ -1,13 +1,19 @@
 # Applied Mathematics for Machine Learning
 
-Mathematical experiments in linear and nonlinear regression, Gaussian-prior parameter estimation, covariance and distance-based classification.
+Mathematical implementations of ordinary least squares, nonlinear polynomial regression, maximum-a-posteriori estimation under a Gaussian prior and pooled-covariance Gaussian classification.
 
-## Regression
+## Numerical methods
 
-The [Python implementation](coursework2.py) compares least squares with a nonlinear feature map using recorded numerical measurements. It also investigates maximum-a-posteriori estimation under a Gaussian prior.
+Least squares is solved using the SVD-based NumPy least-squares solver rather than explicitly inverting a normal equation. The Gaussian-prior MAP estimator uses an augmented least-squares system with an unpenalised intercept; the ratio of noise variance to prior variance corresponds to the ridge penalty. The classification experiment uses empirical class priors, pooled within-class covariance, shrinkage towards a scaled identity matrix and Cholesky solves instead of explicit covariance inversion.
 
-## Classification
+The experiments compare regression predictions against scikit-learn references and evaluate the numerical class labels on a stratified held-out partition. Scaling and polynomial expansion are fitted on training data only. The four lipid measurements are used as numerical predictors; BMI is the regression target. The numerical diagnosis labels are used for a separate classification illustration. This is not a clinical model or medical assessment.
 
-Distance-based experiments explore empirical covariance matrices, Mahalanobis distance and regression-based classification. Supporting functions and historical distance matrices are retained. Modern reproducibility checks should compare numerical methods against reference implementations and evaluate conditioning of covariance matrices.
+## Reproduce
 
-The supplied data is used for mathematical experiments, not clinical diagnosis.
+```bash
+pip install -r requirements-analysis.txt
+python -m unittest -v test_statistical_learning
+python numerical_experiments.py
+```
+
+Results contain aggregate error measures, class-level metrics, numerical reference discrepancies, covariance conditioning and charts. No individual records are exported. The supplied data's redistribution rights and external generalisability are not established.
